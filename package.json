@@ -1,0 +1,30 @@
+{
+  "name": "call-calendar",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "heavy -- tsp compile api && heavy -- openapi-ts",
+    "build": "npm run generate && heavy -- vite build",
+    "lint": "oxlint frontend/*.ts openapi-ts.config.ts vite.config.ts",
+    "format:check": "oxfmt --check \"**/*.{ts,tsx,mts,cts}\"",
+    "typecheck": "heavy -- tsc --noEmit"
+  },
+  "devDependencies": {
+    "@hey-api/openapi-ts": "0.99.0",
+    "@typespec/compiler": "1.18.1",
+    "@typespec/http": "1.18.0",
+    "@typespec/openapi3": "1.18.0",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.2"
+  },
+  "overrides": {
+    "@hey-api/json-schema-ref-parser": {
+      "js-yaml": "4.3.2"
+    },
+    "@hey-api/shared": {
+      "cross-spawn": "7.1.1"
+    }
+  }
+}

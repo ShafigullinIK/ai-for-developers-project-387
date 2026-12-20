@@ -1,0 +1,142 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Создать тип звонка</title>
+    <script type="module" src="{% static 'frontend/new-call-type.js' %}"></script>
+    <style>
+      :root {
+        color: #17233b;
+        background: #f1f5fa;
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+      }
+
+      body {
+        margin: 0;
+        padding: clamp(1rem, 6vw, 4rem) 1rem;
+      }
+
+      main {
+        box-sizing: border-box;
+        max-width: 38rem;
+        margin: 0 auto;
+        padding: clamp(1.25rem, 5vw, 2.5rem);
+        border: 1px solid #dbe4ef;
+        border-radius: 1rem;
+        background: white;
+      }
+
+      h1, h2 {
+        margin: 0 0 0.5rem;
+        line-height: 1.2;
+      }
+
+      fieldset {
+        display: grid;
+        gap: 1rem;
+        min-width: 0;
+        margin: 1.75rem 0 0;
+        padding: 0;
+        border: 0;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 0.35rem;
+        font-weight: 600;
+      }
+
+      input, textarea, button {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 2.75rem;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid #8394aa;
+        border-radius: 0.5rem;
+        color: inherit;
+        background: white;
+        font: inherit;
+      }
+
+      textarea {
+        resize: vertical;
+      }
+
+      button {
+        border-color: #1456ae;
+        color: white;
+        background: #1456ae;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      button:disabled {
+        border-color: #b5c1d0;
+        color: #4d5e74;
+        background: #f1f5fa;
+        cursor: wait;
+      }
+
+      :focus-visible {
+        outline: 2px solid #1456ae;
+        outline-offset: 2px;
+      }
+
+      [aria-invalid="true"] {
+        border-color: #a42617;
+      }
+
+      .field-error {
+        margin: 0.25rem 0 0;
+        color: #a42617;
+      }
+
+      #call-type-status:empty {
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Создать тип звонка</h1>
+      <form id="call-type-form" method="post" novalidate>
+        {% csrf_token %}
+        <fieldset id="call-type-fields" aria-label="Данные типа звонка">
+          <div>
+            <label for="call-type-id">Идентификатор</label>
+            <input id="call-type-id" name="id" autocapitalize="none" spellcheck="false"
+                   aria-describedby="id-error" required>
+            <p id="id-error" class="field-error" hidden></p>
+          </div>
+          <div>
+            <label for="call-type-name">Название</label>
+            <input id="call-type-name" name="name" aria-describedby="name-error" required>
+            <p id="name-error" class="field-error" hidden></p>
+          </div>
+          <div>
+            <label for="call-type-description">Описание</label>
+            <textarea id="call-type-description" name="description" rows="4"
+                      aria-describedby="description-error" required></textarea>
+            <p id="description-error" class="field-error" hidden></p>
+          </div>
+          <div>
+            <label for="call-type-duration">Длительность в минутах</label>
+            <input id="call-type-duration" name="durationMinutes" type="number" min="1" step="1"
+                   aria-describedby="durationMinutes-error" required>
+            <p id="durationMinutes-error" class="field-error" hidden></p>
+          </div>
+          <button type="submit">Создать тип звонка</button>
+        </fieldset>
+        <p id="call-type-status" role="status"></p>
+      </form>
+      <section id="call-type-created" aria-labelledby="call-type-created-heading" hidden>
+        <h2 id="call-type-created-heading" tabindex="-1">Тип звонка создан</h2>
+        <a href="{% url 'home' %}">Открыть страницу записи</a>
+      </section>
+      <noscript>Включите JavaScript, чтобы создать тип звонка.</noscript>
+    </main>
+  </body>
+</html>

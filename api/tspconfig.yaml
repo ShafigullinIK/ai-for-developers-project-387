@@ -1,0 +1,6 @@
+emit:
+  - "@typespec/openapi3"
+output-dir: "{project-root}/../build/openapi"
+options:
+  "@typespec/openapi3":
+    emitter-output-dir: "{output-dir}"

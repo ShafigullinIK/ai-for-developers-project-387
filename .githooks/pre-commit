@@ -1,0 +1,12 @@
+#!/bin/sh
+# call-calendar worktree guard
+set -eu
+
+git_dir=$(git rev-parse --path-format=absolute --git-dir)
+common_dir=$(git rev-parse --path-format=absolute --git-common-dir)
+branch=$(git symbolic-ref --quiet HEAD || true)
+
+if [ "$git_dir" = "$common_dir" ] || [ -z "$branch" ] || [ "$branch" = refs/heads/main ]; then
+    echo 'Создайте или откройте рабочую копию: mise run worktree:open -- НОМЕР ТЕМА. Коммиты выполняются в её именной ветке.' >&2
+    exit 1
+fi

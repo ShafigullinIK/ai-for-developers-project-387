@@ -1,0 +1,68 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Предстоящие встречи</title>
+    <script type="module" src="{% static 'frontend/upcoming-bookings.js' %}"></script>
+    <style>
+      :root {
+        color: #17233b;
+        background: #f1f5fa;
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+      }
+
+      body {
+        margin: 0;
+        padding: clamp(1rem, 6vw, 4rem) 1rem;
+      }
+
+      main {
+        box-sizing: border-box;
+        max-width: 48rem;
+        margin: 0 auto;
+        padding: clamp(1.25rem, 5vw, 2.5rem);
+        border: 1px solid #dbe4ef;
+        border-radius: 1rem;
+        background: white;
+      }
+
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: clamp(1.7rem, 5vw, 2.3rem);
+        line-height: 1.2;
+      }
+
+      p {
+        margin: 0;
+      }
+
+      ol {
+        margin: 1.5rem 0 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      li {
+        padding: 0.75rem 0;
+        border-top: 1px solid #dbe4ef;
+        overflow-wrap: anywhere;
+      }
+
+      #upcoming-bookings-status:not(:empty) {
+        margin-top: 0.75rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Предстоящие встречи</h1>
+      <p id="upcoming-calendar-zone" hidden></p>
+      <p id="upcoming-bookings-status" role="status">Загружаем предстоящие встречи…</p>
+      <ol id="upcoming-bookings" role="list" hidden></ol>
+      <noscript>Включите JavaScript, чтобы увидеть предстоящие встречи.</noscript>
+    </main>
+  </body>
+</html>

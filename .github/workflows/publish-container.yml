@@ -1,0 +1,53 @@
+name: Publish container
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Build the Linux amd64 image
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA"
+          printf 'IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
+          docker build --platform linux/amd64 --provenance=false --tag "$image" \
+            --metadata-file "$RUNNER_TEMP/container-build.json" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" .
+          jq -c '."containerimage.descriptor" | {mediaType, digest}' "$RUNNER_TEMP/container-build.json"
+      - name: Check the image over HTTP without external PostgreSQL
+        env:
+          PORT: "18080"
+        run: sh scripts/smoke-docker.sh "$IMAGE" | tee "$RUNNER_TEMP/container-smoke.log"
+      - name: Publish the verified image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GHCR_TOKEN"
+          docker push "$IMAGE" | tee "$RUNNER_TEMP/container-push.log"
+          digest=$(awk '$2 == "digest:" { print $3 }' "$RUNNER_TEMP/container-push.log")
+          [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
+          {
+            printf 'Image `%s@%s`\n\n' "${IMAGE%:*}" "$digest"
+            printf 'Source commit `%s`\n\n' "$GITHUB_SHA"
+            printf 'Autonomous HTTP smoke test on `PORT=18080`\n\n```\n'
+            cat "$RUNNER_TEMP/container-smoke.log"
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
