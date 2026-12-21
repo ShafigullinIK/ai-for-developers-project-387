@@ -164,6 +164,12 @@ def test_owner_can_open_the_upcoming_bookings_list_without_signing_in(
     )
     save_booking("short", "2026-06-01T05:00:00Z", "2026-06-01T05:30:00Z")
 
+    all_bookings = [
+        ("1 июня 2026 г. · 10:00–10:30 · Короткий звонок · Анна · anna@example.com"),
+        ("1 июня 2026 г. · 10:30–11:30 · Часовой звонок · Михаил · Email не указан"),
+        ("3 июня 2026 г. · 00:30–01:00 · removed · Имя не указано · guest@example.com"),
+    ]
+
     with owner_page("bookings") as page:
         requests = []
         page.on("request", requests.append)
@@ -173,22 +179,36 @@ def test_owner_can_open_the_upcoming_bookings_list_without_signing_in(
         expect(
             page.get_by_text("Время календаря — Asia/Almaty", exact=True)
         ).to_be_visible()
-        expect(page.get_by_role("listitem")).to_have_text(
-            [
-                (
-                    "1 июня 2026 г. · 10:00–10:30 · Короткий звонок · "
-                    "Анна · anna@example.com"
-                ),
-                (
-                    "1 июня 2026 г. · 10:30–11:30 · Часовой звонок · "
-                    "Михаил · Email не указан"
-                ),
-                (
-                    "3 июня 2026 г. · 00:30–01:00 · removed · "
-                    "Имя не указано · guest@example.com"
-                ),
-            ]
-        )
+        date = page.get_by_label("Дата встречи", exact=True)
+        reset = page.get_by_role("button", name="Сбросить")
+        bookings = page.get_by_role("listitem")
+        status = page.get_by_role("status")
+        expect(date).to_have_value("")
+        expect(reset).to_be_visible()
+        expect(bookings).to_have_text(all_bookings)
+
+        date.fill("2026-06-01")
+        expect(bookings).to_have_text(all_bookings[:2])
+
+        date.fill("2026-06-02")
+        expect(status).to_have_text("На выбранную дату встреч нет")
+        expect(page.get_by_role("list")).to_be_hidden()
+        expect(bookings).to_have_count(0)
+
+        date.fill("2026-06-03")
+        expect(status).to_have_text("")
+        expect(bookings).to_have_text([all_bookings[2]])
+
+        date.fill("")
+        expect(date).to_have_value("")
+        expect(bookings).to_have_text(all_bookings)
+
+        date.fill("2026-06-01")
+        expect(bookings).to_have_text(all_bookings[:2])
+        reset.click()
+        expect(date).to_have_value("")
+        expect(bookings).to_have_text(all_bookings)
+
         assert [
             (request.method, request.url)
             for request in requests
