@@ -4,7 +4,9 @@ async function showUpcomingBookings(): Promise<void> {
   const zone = document.querySelector<HTMLElement>("#upcoming-calendar-zone");
   const status = document.querySelector<HTMLElement>("#upcoming-bookings-status");
   const list = document.querySelector<HTMLOListElement>("#upcoming-bookings");
-  if (!zone || !status || !list) {
+  const dateInput = document.querySelector<HTMLInputElement>("#upcoming-booking-date");
+  const reset = document.querySelector<HTMLButtonElement>("#upcoming-bookings-reset");
+  if (!zone || !status || !list || !dateInput || !reset) {
     return;
   }
 
@@ -24,35 +26,69 @@ async function showUpcomingBookings(): Promise<void> {
       minute: "2-digit",
       timeZone,
     });
+    const calendarDay = new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone,
+    });
 
-    const items = document.createDocumentFragment();
-    for (const booking of bookings) {
-      const start = new Date(booking.startsAt);
-      const end = new Date(booking.endsAt);
-      const startDate = date.format(start);
-      const endDate = date.format(end);
-      const startTime = time.format(start);
-      const endTime = time.format(end);
-      const interval =
-        startDate === endDate
-          ? `${startDate} · ${startTime}–${endTime}`
-          : `${startDate}, ${startTime} – ${endDate}, ${endTime}`;
+    const bookingDay = (startsAt: string) => {
+      const parts = calendarDay.formatToParts(new Date(startsAt));
+      const part = (type: string) => parts.find(({ type: current }) => current === type)?.value;
+      return `${part("year")}-${part("month")}-${part("day")}`;
+    };
 
-      const item = document.createElement("li");
-      item.textContent = [
-        interval,
-        booking.callType.name ?? booking.callType.id,
-        booking.guestName ?? "Имя не указано",
-        booking.guestEmail ?? "Email не указан",
-      ].join(" · ");
-      items.append(item);
-    }
+    const render = () => {
+      const selectedDay = dateInput.value;
+      const visibleBookings = selectedDay
+        ? bookings.filter((booking) => bookingDay(booking.startsAt) === selectedDay)
+        : bookings;
+
+      const items = document.createDocumentFragment();
+      for (const booking of visibleBookings) {
+        const start = new Date(booking.startsAt);
+        const end = new Date(booking.endsAt);
+        const startDate = date.format(start);
+        const endDate = date.format(end);
+        const startTime = time.format(start);
+        const endTime = time.format(end);
+        const interval =
+          startDate === endDate
+            ? `${startDate} · ${startTime}–${endTime}`
+            : `${startDate}, ${startTime} – ${endDate}, ${endTime}`;
+
+        const item = document.createElement("li");
+        item.textContent = [
+          interval,
+          booking.callType.name ?? booking.callType.id,
+          booking.guestName ?? "Имя не указано",
+          booking.guestEmail ?? "Email не указан",
+        ].join(" · ");
+        items.append(item);
+      }
+
+      list.replaceChildren(items);
+      list.hidden = visibleBookings.length === 0;
+      if (bookings.length === 0) {
+        status.textContent = "Предстоящих встреч пока нет";
+      } else if (visibleBookings.length === 0) {
+        status.textContent = "На выбранную дату встреч нет";
+      } else {
+        status.textContent = "";
+      }
+    };
+
+    dateInput.addEventListener("input", render);
+    dateInput.addEventListener("change", render);
+    reset.addEventListener("click", () => {
+      dateInput.value = "";
+      render();
+    });
 
     zone.textContent = `Время календаря — ${timeZone}`;
     zone.hidden = false;
-    list.replaceChildren(items);
-    list.hidden = bookings.length === 0;
-    status.textContent = list.hidden ? "Предстоящих встреч пока нет" : "";
+    render();
   } catch {
     status.textContent = "Не удалось загрузить предстоящие встречи.";
   }
