@@ -31,9 +31,15 @@ description = "Create or resume the worktree for an issue"
 run = "python scripts/open-worktree.py"
 
 [tasks.setup]
-description = "Install locked dependencies and the browser for E2E tests"
+description = "Install the local worktree hook and project dependencies"
 run = [
   "sh scripts/install-worktree-hook.sh",
+  "mise run setup:dependencies",
+]
+
+[tasks."setup:dependencies"]
+description = "Install locked dependencies and the browser for E2E tests"
+run = [
   "python -m venv .tools/uv",
   ".tools/uv/bin/python -m pip --disable-pip-version-check install uv==0.13.13",
   ".tools/uv/bin/uv sync --locked",
