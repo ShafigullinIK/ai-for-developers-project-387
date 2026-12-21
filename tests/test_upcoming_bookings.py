@@ -1,4 +1,7 @@
+import os
+from contextlib import contextmanager
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 from django.utils import timezone
@@ -124,6 +127,24 @@ def test_owner_sees_no_upcoming_bookings_if_the_only_meeting_has_started(
     assert response.json() == {"timeZone": "Asia/Almaty", "bookings": []}
 
 
+@contextmanager
+def owner_page(scenario):
+    evidence = os.getenv("PLAYWRIGHT_EVIDENCE_DIR")
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(timezone_id="UTC")
+        if evidence:
+            page.context.tracing.start(screenshots=True, snapshots=True)
+        try:
+            yield page
+        finally:
+            if evidence:
+                path = Path(evidence) / scenario
+                page.context.tracing.stop(path=path.with_suffix(".zip"))
+                page.screenshot(path=path.with_suffix(".png"), full_page=True)
+            browser.close()
+
+
 def test_owner_can_open_the_upcoming_bookings_list_without_signing_in(
     live_server, owner_calendar
 ):
@@ -143,9 +164,7 @@ def test_owner_can_open_the_upcoming_bookings_list_without_signing_in(
     )
     save_booking("short", "2026-06-01T05:00:00Z", "2026-06-01T05:30:00Z")
 
-    with sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
-        page = browser.new_page(timezone_id="UTC")
+    with owner_page("bookings") as page:
         requests = []
         page.on("request", requests.append)
         navigation = page.goto(f"{live_server.url}/owner/bookings/")
@@ -175,13 +194,10 @@ def test_owner_can_open_the_upcoming_bookings_list_without_signing_in(
             for request in requests
             if "/api/bookings/upcoming" in request.url
         ] == [("GET", f"{live_server.url}/api/bookings/upcoming")]
-        browser.close()
 
 
 def test_owner_is_told_when_there_are_no_upcoming_bookings(live_server, owner_calendar):
-    with sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
-        page = browser.new_page()
+    with owner_page("empty") as page:
         page.goto(f"{live_server.url}/owner/bookings/")
 
         expect(page.get_by_role("status")).to_have_text("Предстоящих встреч пока нет")
@@ -189,4 +205,3 @@ def test_owner_is_told_when_there_are_no_upcoming_bookings(live_server, owner_ca
             page.get_by_text("Время календаря — Asia/Almaty", exact=True)
         ).to_be_visible()
         expect(page.get_by_role("list")).to_be_hidden()
-        browser.close()
