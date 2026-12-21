@@ -1,0 +1,7 @@
+{
+  "name": "call-calendar-opencode",
+  "private": true,
+  "dependencies": {
+    "@opencode/cli": "2.5.1"
+  }
+}
