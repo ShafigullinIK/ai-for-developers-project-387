@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+
+pitchfork=$(mise which pitchfork --tool pitchfork)
+
+case "${1:-}" in
+    start|restart) ;;
+    *) exec "$pitchfork" "$@" ;;
+esac
+
+port=${POSTGRES_PORT:-5432}
+case "$port" in
+    *[!0-9]*)
+        printf '%s\n' 'POSTGRES_PORT must contain only digits.' >&2
+        exit 1
+        ;;
+esac
+
+# Pitchfork reads this configuration in the client before contacting the supervisor.
+config_dir=$(mktemp -d "${TMPDIR:-/tmp}/call-calendar-pitchfork.XXXXXX")
+trap 'rm -f "$config_dir/port.toml"; rmdir "$config_dir"' EXIT
+trap 'exit 1' HUP INT TERM
+printf '[env]\nPOSTGRES_PORT = "%s"\n' "$port" > "$config_dir/port.toml"
+PITCHFORK_CONFIG="$config_dir/port.toml" "$pitchfork" "$@"

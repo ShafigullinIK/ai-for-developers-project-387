@@ -1,0 +1,70 @@
+min_version = "2026.11.11"
+
+[tools]
+python = "3.14.3"
+node = "26.13.1"
+"github:mokevnin/heavy" = "0.1.2"
+jactionlint = "2.6.0"
+betterleaks = "1.10.1"
+postgres = { version = "17.12", os = ["macos"] }
+pitchfork = { version = "2.38.0", os = ["macos"] }
+
+[settings]
+experimental = true
+
+[env]
+_.file = ".env"
+_.path = "scripts/bin"
+
+[daemons.postgres]
+# Read the current .env without carrying over values from the supervisor's first start.
+mise = false
+run = """
+exec env -u POSTGRES_DB -u POSTGRES_USER -u POSTGRES_PASSWORD -u POSTGRES_PORT \
+  mise exec -- sh scripts/start-postgres.sh "${POSTGRES_PORT:-5432}"
+"""
+ready_output = { pattern = "database system is ready to accept connections", timeout = "60s" }
+stop_signal = "SIGINT"
+
+[tasks."worktree:open"]
+description = "Create or resume the worktree for an issue"
+run = "python scripts/open-worktree.py"
+
+[tasks.setup]
+description = "Install locked dependencies and the browser for E2E tests"
+run = [
+  "sh scripts/install-worktree-hook.sh",
+  "python -m venv .tools/uv",
+  ".tools/uv/bin/python -m pip --disable-pip-version-check install uv==0.13.13",
+  ".tools/uv/bin/uv sync --locked",
+  ".tools/uv/bin/uv run --locked playwright install --only-shell chromium",
+  "npm ci",
+]
+
+[tasks.build]
+description = "Generate the SDK and build browser assets"
+run = "npm run build"
+
+[tasks.dev]
+description = "Migrate the local database and start Django"
+depends = ["build"]
+env = { DJANGO_DEBUG = "1" }
+run = [
+  ".tools/uv/bin/uv run --locked python manage.py migrate --noinput",
+  '.tools/uv/bin/uv run --locked python manage.py runserver "127.0.0.1:${DJANGO_PORT:-8000}"',
+]
+
+[tasks.check]
+description = "Build and run quality gates and project tests"
+depends = ["build"]
+env = { DJANGO_SECRET_KEY = "test-only-django-key" }
+run = [
+  "sh scripts/check-secrets.sh",
+  "jactionlint --shellcheck= --pyflakes=",
+  ".tools/uv/bin/uv run --locked ruff check .",
+  ".tools/uv/bin/uv run --locked ruff format --check .",
+  "npm run lint",
+  "npm run format:check",
+  "npm run typecheck",
+  "heavy -- .tools/uv/bin/uv run --locked pytest",
+]

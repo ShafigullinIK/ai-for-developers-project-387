@@ -1,0 +1,12 @@
+{
+  "name": "call-calendar-release",
+  "private": true,
+  "dependencies": {
+    "release-please": "17.12.0"
+  },
+  "overrides": {
+    "release-please": {
+      "node-html-parser": "9.0.21"
+    }
+  }
+}

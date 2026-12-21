@@ -1,0 +1,18 @@
+generated-files: report
+
+# .github/jactionlint-baseline.json содержит пять замечаний только для
+# автоматически управляемого Хекслетом hexlet-check.yml. Пересмотр 2027-03-13.
+# concurrency-limits: настройки запусков задаёт генератор Хекслета.
+# missing-timeout и missing-permissions в build: job задаёт генератор Хекслета.
+# unpinned-uses для actions/checkout@v7 и hexlet/project-action@release:
+# ссылки на оба Actions задаёт генератор Хекслета.
+baseline: true
+
+rules:
+  unpinned-uses: error
+
+ignores:
+  - rule: duplicate-triggers
+    file: .github/workflows/check.yml
+    reason: Issue 5 требует проверять каждый push, включая ветки без открытого PR, и каждый PR в main.
+    expires: "2027-03-13"
