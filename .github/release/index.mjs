@@ -1,5 +1,6 @@
 import { GitHub, Manifest, registerChangelogNotes } from "release-please";
 import { DefaultChangelogNotes } from "release-please/build/src/changelog-notes/default.js";
+import config from "../../release-please-config.json" with { type: "json" };
 
 const calendarNotesTemplate = `{{> header}}
 
@@ -32,16 +33,19 @@ export function registerCalendarChangelog() {
         const entries = commits.map((commit) =>
           commit.breaking ? { ...commit, type: "" } : commit,
         );
-        return changelog.buildNotes(entries, options);
+        // The v0.1.2 tag lives in project 386. Compare from the import in 387.
+        const previousTag =
+          options.previousTag === "v0.1.2" ? config["bootstrap-sha"] : options.previousTag;
+        return changelog.buildNotes(entries, { ...options, previousTag });
       },
     };
   });
 }
 
 if (import.meta.main) {
-  const token = process.env.RELEASE_PLEASE_TOKEN;
+  const token = process.env.GITHUB_TOKEN;
   if (!token) {
-    throw new Error("Set the repository's RELEASE_PLEASE_TOKEN Actions secret.");
+    throw new Error("Missing GITHUB_TOKEN for Release Please.");
   }
 
   registerCalendarChangelog();

@@ -1,0 +1,72 @@
+name: Browser check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    name: Owner bookings at PR head
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+        env:
+          POSTGRES_DB: call_calendar
+          POSTGRES_USER: call_calendar
+          POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U call_calendar -d call_calendar"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Verify checked-out commit
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mkdir browser-evidence
+          actual=$(git rev-parse HEAD)
+          echo "$actual" > browser-evidence/sha.txt
+          test "$actual" = "$PR_HEAD"
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: "2026.11.11"
+      - run: mise run setup
+      - run: mise exec -- .tools/uv/bin/uv run --locked playwright install-deps chromium
+      - run: mise run build
+      - name: Check the bookings list and the empty calendar
+        env:
+          DJANGO_DEBUG: "1"
+          POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}
+          PLAYWRIGHT_EVIDENCE_DIR: browser-evidence
+        shell: bash
+        run: |
+          mise exec -- heavy -- .tools/uv/bin/uv run --locked pytest -v \
+            tests/test_upcoming_bookings.py::test_owner_can_open_the_upcoming_bookings_list_without_signing_in \
+            tests/test_upcoming_bookings.py::test_owner_is_told_when_there_are_no_upcoming_bookings \
+            | tee browser-evidence/results.txt
+          for scenario in bookings empty; do
+            test -s "browser-evidence/$scenario.zip"
+            test -s "browser-evidence/$scenario.png"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: browser-${{ github.event.pull_request.head.sha }}
+          path: browser-evidence/
+          if-no-files-found: error

@@ -35,6 +35,20 @@
 
 Чтобы прервать текущий запуск, выберите **Cancel workflow** на странице запуска. Чтобы остановить будущие вызовы, откройте **Actions → OpenCode → … → Disable workflow**.
 
+### Независимое ревью PR
+
+[OpenCode review](.github/workflows/opencode-review.yml) запускается на `pull_request` в `main` при открытии, повторном открытии, новом коммите и переходе в **Ready for review**. Черновики и форки пропускаются. Автор PR и инициатор запуска должны быть владельцем `ShafigullinIK`. Сюда входят PR, которые агент открыл от его имени через `AGENT_GITHUB_TOKEN`.
+
+Пока работаете с веткой, оставляйте PR черновиком. Заполните [шаблон](.github/pull_request_template.md) и дождитесь CI. При переводе в **Ready for review** начнётся отдельная сессия `opencode/deepseek-v4.1-flash`. Каждый новый push в готовый PR может расходовать токены. Предыдущий запуск отменяется. Если бот уже опубликовал ревью этого SHA, повторный запуск пропустит модель.
+
+Ревьюер получает [критерии календаря](REVIEW.md), читает задачу, согласование, diff, обсуждение и статусы проверок. CLI и настройки проекта берутся из базовой версии. У задания есть 15 минут и доступ на чтение. Отдельное задание без ключа модели повторно проверяет SHA и публикует комментарий через `gh pr comment`. Ревью не запускает исправлений. Разберите каждое замечание в PR и передайте подтверждённые ошибки агенту командой `/oc`. Для отклонённых замечаний объясните причину.
+
+### Проверка версии PR в браузере
+
+[Browser check](.github/workflows/browser-check.yml) запускает Django с тестовой базой и Chromium в отдельном задании без ключа модели. Оно извлекает именно `pull_request.head.sha`, сверяет его с `git rev-parse HEAD` и проверяет страницу владельца со встречами и без них. Для новой возможности добавьте сценарии из согласованной спецификации.
+
+Перед слиянием откройте **Actions → Browser check → Artifacts** и скачайте `browser-<SHA>`. Сравните `sha.txt` с `gh pr view НОМЕР --json headRefOid --jq .headRefOid`. Откройте `results.txt`, снимки `bookings.png` и `empty.png`. В архиве есть трассировки даже успешных прогонов. Чтобы изучить действия браузера, выполните `mise exec -- .tools/uv/bin/uv run --locked playwright show-trace /путь/к/bookings.zip`. После нового push проверьте новый артефакт.
+
 ## Функционал
 
 «Календарь звонков» — веб-приложение для записи на звонки. Все гости бронируют время в одном календаре. Тип звонка определяет его длительность.
@@ -90,9 +104,13 @@ GitHub Actions запускает эту команду при каждом `pus
 
 Заголовки PR в `main` следуют Conventional Commits. Для слияния используйте **Squash and merge** и сохраняйте заголовок, который подставил GitHub. Для несовместимого изменения добавьте `!`, например `refactor(api)!: remove legacy endpoint`.
 
-[Release Please](.github/workflows/release-please.yml) запускается вручную из GitHub Actions для ветки `main`. Перед первым запуском владелец добавляет отдельный секрет `RELEASE_PLEASE_TOKEN`. Для него нужен fine-grained PAT с доступом к проекту 387 и правами **Contents**, **Issues** и **Pull requests** на чтение и запись.
+[Release Please](.github/workflows/release-please.yml) запускается после каждого push в `main`. Для ручного повтора выберите ветку `main` в **Actions → Release Please → Run workflow**. Задание использует встроенный `GITHUB_TOKEN` с правом записи в **Contents**, **Issues** и **Pull requests**.
 
-Чтобы подготовить выпуск, запустите Release Please. Проверьте черновик релизного PR, переведите его в Ready for review, дождитесь успешного `Project checks` и выполните squash merge. После слияния снова запустите Release Please для публикации тега и GitHub Release. История версий до `0.1.2` включительно хранится в [проекте 386](https://github.com/ShafigullinIK/ai-for-developers-project-386/releases).
+Перед созданием релизного PR владелец включает **Settings → Actions → General → Workflow permissions → Allow GitHub Actions to create and approve pull requests**. Это общая настройка репозитория. Базовые права можно оставить на чтение. Если создание PR уже завершилось ошибкой, повторите запуск после изменения настройки.
+
+При наличии изменений для выпуска, например `feat` или `fix`, Release Please подготовит черновик с версией и changelog. Изменения только с типом `ci` выпуска не требуют. История до `0.1.2` включительно хранится в [проекте 386](https://github.com/ShafigullinIK/ai-for-developers-project-386/releases). Первое сравнение в этом репозитории начинается с коммита импорта.
+
+Перед слиянием релизного PR проверьте версию и changelog, переведите его в **Ready for review**, подтвердите запуск проверок, если GitHub запросит это, и дождитесь успешного `Project checks`. После squash merge следующий запуск Release Please публикует тег и GitHub Release. Слияние выполняет владелец.
 
 ## Установка
 

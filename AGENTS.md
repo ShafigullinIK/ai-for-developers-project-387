@@ -7,6 +7,7 @@
 - Для отдельных проверок после сборки запускай тесты через `DJANGO_DEBUG=1 mise exec -- heavy -- .tools/uv/bin/uv run --locked pytest`, Ruff через `mise exec -- .tools/uv/bin/uv run --locked ruff check .` и Oxlint через `mise exec -- npm run lint`.
 - Если нарушение в проверке нельзя исправить, согласуй исключение с владельцем. Укажи точное правило, место, причину и дату пересмотра.
 - Для коммитов используй Conventional Commits, например `feat: add booking form`.
+- Для PR заполни [шаблон](.github/pull_request_template.md), в том числе при использовании `gh pr create`. Для каждой версии укажи фактический head SHA, доступные результаты и ссылки на проверки. Ожидающие проверки отметь отдельно. Решение о слиянии оставь владельцу.
 
 ## OpenCode в GitHub Actions
 
