@@ -10,6 +10,14 @@ The issue tracker should have been provided to you. If not, tell the user to run
 
 The goal is the entire spec implemented on a single **integration branch**, with every ticket resolved the way the issue tracker closes work.
 
+## OpenCode in GitHub Actions
+
+When running in the OpenCode comment workflow, use the prepared branch as the integration branch. Read the original issue, the specification, the owner's approval and the linked tickets. Follow the [GitHub Actions instructions](../../../AGENTS.md#opencode-в-github-actions) for publishing.
+
+Use one session and implement ready tickets in dependency order in the prepared checkout. Skip local worktrees, extra agent sessions and branch merges. For each ticket, demonstrate the failing test before the fix, check the neighboring behavior, run the relevant tests and commit with Conventional Commits. Keep the results for the PR description. Stop and report any unresolved blocker.
+
+Review the combined diff with the code-review skill and run `mise run check`. Fill in the [PR template](../../../.github/pull_request_template.md), including links to the approval and test evidence. Open one draft PR from the issue or update the current PR when responding to feedback. Leave the next decision to the owner. The local steps below apply outside this workflow.
+
 The tickets are not a list of steps. They are a **task graph** with blocking relationships between them. This means there is always a **frontier** of tickets which are ready to be grabbed.
 
 Delegate all hands-on work, including debugging, to subagents, each started with a fresh context window.

@@ -8,11 +8,13 @@ on:
   pull_request_review_comment:
     types: [created]
 
+run-name: "OpenCode #${{ github.event.issue.number || github.event.pull_request.number }}"
 permissions: {}
 
 concurrency:
-  group: opencode-${{ github.repository }}-${{ github.event.issue.number || github.event.pull_request.number }}
+  group: opencode-${{ github.event.comment.user.login }}-${{ github.event.issue.number || github.event.pull_request.number }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   authorize:
@@ -45,28 +47,60 @@ jobs:
 
   agent:
     needs: authorize
-    if: needs.authorize.outputs.allowed == 'true'
+    if: >-
+      needs.authorize.outputs.allowed == 'true' &&
+      github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
+      actions: read
       contents: read
       issues: write
       pull-requests: write
+    outputs:
+      reason: ${{ steps.budget.outputs.reason || steps.model.outputs.reason }}
+    services:
+      postgres:
+        image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+        env:
+          POSTGRES_DB: call_calendar
+          POSTGRES_USER: call_calendar
+          POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U call_calendar -d call_calendar"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     steps:
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: "24"
-          package-manager-cache: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ needs.authorize.outputs.commit }}
           fetch-depth: 0
           token: ${{ secrets.AGENT_GITHUB_TOKEN }}
+      - name: Check PR budget including this attempt
+        id: budget
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/opencode.py budget >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
       - name: Install OpenCode CLI 2.5.1
         run: |
           npm ci --prefix .github/opencode
           echo "$GITHUB_WORKSPACE/.github/opencode/node_modules/.bin" >> "$GITHUB_PATH"
-      - name: Check project skills and issue access
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: "2026.11.11"
+      - name: Prepare project dependencies on trusted main
+        timeout-minutes: 5
+        run: |
+          mise run setup:dependencies
+          mise exec -- .tools/uv/bin/uv run --locked playwright install-deps chromium
+      - name: Check skills and switch to the requested branch
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
@@ -77,20 +111,40 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER" --jq .number
           git config user.name opencode-agent
           git config user.email opencode-agent@users.noreply.github.com
-          git switch -c "opencode/task-$NUMBER-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          cp scripts/opencode.py "$RUNNER_TEMP/opencode.py"
+          python3 scripts/opencode_branch.py
       - name: Run OpenCode and reply to the comment
+        id: model
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           AGENT_GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          OPENCODE_CONFIG_CONTENT: '{"permissions":[{"action":"question","resource":"*","effect":"deny"}]}'
-        run: |
-          # Preserve the handler from main even if the agent switches branches.
-          cp scripts/opencode.py "$RUNNER_TEMP/opencode.py"
-          prompt=$(python3 "$RUNNER_TEMP/opencode.py" prompt)
-          if ! opencode run --standalone --auto --archived --format json \
-            --model opencode/deepseek-v4.1-flash "$prompt" > "$RUNNER_TEMP/opencode.jsonl"; then
-            echo "::error::OpenCode failed. Check the model and Console API key."
-            exit 1
-          fi
-          python3 "$RUNNER_TEMP/opencode.py" reply < "$RUNNER_TEMP/opencode.jsonl"
+          OPENCODE_CONFIG_CONTENT: >-
+            {"permissions":[
+              {"action":"question","resource":"*","effect":"deny"},
+              {"action":"subagent","resource":"*","effect":"deny"}
+            ]}
+          POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: python3 "$RUNNER_TEMP/opencode.py" run >> "$GITHUB_OUTPUT"
+
+  report:
+    needs: [authorize, agent]
+    if: >-
+      always() && needs.authorize.outputs.allowed == 'true' &&
+      needs.agent.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.authorize.outputs.commit }}
+          persist-credentials: false
+      - name: Report the stop without calling the model
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REASON: ${{ needs.agent.outputs.reason || 'infra' }}
+        run: python3 scripts/opencode.py report
