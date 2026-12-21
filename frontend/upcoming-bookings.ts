@@ -89,6 +89,8 @@ async function showUpcomingBookings(): Promise<void> {
     zone.textContent = `Время календаря — ${timeZone}`;
     zone.hidden = false;
     render();
+    dateInput.disabled = false;
+    reset.disabled = false;
   } catch {
     status.textContent = "Не удалось загрузить предстоящие встречи.";
   }
