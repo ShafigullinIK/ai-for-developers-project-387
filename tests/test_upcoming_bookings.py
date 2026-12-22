@@ -219,6 +219,40 @@ def test_owner_can_open_the_upcoming_bookings_list_without_signing_in(
         ] == [("GET", f"{live_server.url}/api/bookings/upcoming")]
 
 
+def test_owner_sees_overnight_booking_only_on_its_start_day(
+    live_server, owner_calendar
+):
+    save_booking(
+        "short",
+        "2026-06-01T18:50:00Z",
+        "2026-06-01T19:10:00Z",
+    )
+    overnight_booking = (
+        "1 июня 2026 г., 23:50 – 2 июня 2026 г., 00:10 · "
+        "Короткий звонок · Анна · anna@example.com"
+    )
+
+    with owner_page("overnight") as page:
+        page.goto(f"{live_server.url}/owner/bookings/")
+
+        date = page.get_by_label("Дата встречи", exact=True)
+        status = page.get_by_role("status")
+        bookings = page.get_by_role("listitem")
+        expect(bookings).to_have_text([overnight_booking])
+
+        date.fill("2026-06-01")
+        expect(status).to_have_text("")
+        expect(bookings).to_have_text([overnight_booking])
+
+        date.fill("2026-06-02")
+        expect(status).to_have_text("На выбранную дату встреч нет")
+        expect(page.get_by_role("list")).to_be_hidden()
+        expect(bookings).to_have_count(0)
+
+        date.fill("")
+        expect(bookings).to_have_text([overnight_booking])
+
+
 @pytest.mark.django_db
 def test_owner_cannot_filter_upcoming_bookings_while_they_are_loading(
     live_server, owner_calendar
