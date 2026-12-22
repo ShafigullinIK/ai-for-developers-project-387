@@ -54,12 +54,29 @@
       #upcoming-bookings-status:not(:empty) {
         margin-top: 0.75rem;
       }
+
+      #upcoming-filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        align-items: center;
+        margin-top: 1rem;
+      }
+
+      #upcoming-filters label {
+        font-weight: 600;
+      }
     </style>
   </head>
   <body>
     <main>
       <h1>Предстоящие встречи</h1>
       <p id="upcoming-calendar-zone" hidden></p>
+      <div id="upcoming-filters">
+        <label for="upcoming-booking-date">Дата встречи</label>
+        <input id="upcoming-booking-date" type="date" disabled>
+        <button id="upcoming-bookings-reset" type="button" disabled>Сбросить</button>
+      </div>
       <p id="upcoming-bookings-status" role="status">Загружаем предстоящие встречи…</p>
       <ol id="upcoming-bookings" role="list" hidden></ol>
       <noscript>Включите JavaScript, чтобы увидеть предстоящие встречи.</noscript>
