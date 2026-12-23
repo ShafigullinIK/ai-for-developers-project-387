@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.3](https://github.com/ShafigullinIK/ai-for-developers-project-387/compare/c3d9073c17bc61bdb4d6c46728ce923ba177e1cf...v0.1.3) (2026-12-23)
+
+### Новые возможности
+
+* добавить фильтр встреч по дате ([#12](https://github.com/ShafigullinIK/ai-for-developers-project-387/issues/12)) ([a79d765](https://github.com/ShafigullinIK/ai-for-developers-project-387/commit/a79d765c6ee6c62afce77f5d1052087f4beb4172)), refs [#9](https://github.com/ShafigullinIK/ai-for-developers-project-387/issues/9) [#10](https://github.com/ShafigullinIK/ai-for-developers-project-387/issues/10) [#11](https://github.com/ShafigullinIK/ai-for-developers-project-387/issues/11)
+
 ## [0.1.2](https://github.com/ShafigullinIK/ai-for-developers-project-386/compare/v0.1.1...v0.1.2) (2026-12-14)
 
 ### Новые возможности
